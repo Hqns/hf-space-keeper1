@@ -1,0 +1,32 @@
+name: Keep HF Space Alive
+
+on:
+  schedule:
+    - cron: '*/4 * * * *'  # Every 4 minutes
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Check if space is awake
+      id: health_check
+      run: |
+        RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" "https://vevokii33-n8nself.hf.space" --max-time 10)
+        echo "status_code=$RESPONSE" >> $GITHUB_OUTPUT
+        
+        if [ "$RESPONSE" -eq 200 ] || [ "$RESPONSE" -eq 302 ]; then
+          echo "✅ Space is awake"
+        else
+          echo "⚠️ Space might be sleeping ($RESPONSE)"
+          # Try to wake it with additional pings
+          curl -s "https://vevokii33-n8nself.hf.space/api/v1/health" > /dev/null 2>&1 || true
+          curl -s "https://vevokii33-n8nself.hf.space/" > /dev/null 2>&1 || true
+        fi
+        
+    - name: Log activity
+      if: always()
+      run: |
+        echo "Space kept alive at $(date -u)"
+        echo "Runner: ${{ runner.name }}"
